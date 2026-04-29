@@ -1,0 +1,30 @@
+=================================================================
+KEROS APP - BUILD INSTRUCTIONS (v1.4)
+=================================================================
+
+VERSION UPDATED:
+- versionCode: 5 (was 4)
+- versionName: 1.4 (was 1.3)
+- package.json: 0.0.2 (was 0.0.1)
+
+CURRENT STATUS:
+Your disk is 98-100% FULL - this prevents building the .aab file.
+
+ACTION REQUIRED:
+1. Free up AT LEAST 20-30GB of disk space
+   Options:
+   - Delete old build artifacts: ~/Library/Caches, ~/.gradle/caches
+   - Move large media files to external drive
+   - Use CleanMyMac or similar tool
+   
+2. After freeing space, run this command to build the release .aab:
+   
+   cd /Users/hari/Desktop/kerosApp/android
+   ./gradlew bundleRelease
+
+3. The new .aab file will be created at:
+   android/app/build/outputs/bundle/release/app-release.aab
+
+4. Additional changes made in this build:
+   ✅ Added Location Disclosure Screen (Google Play compliance)
+   ✅ Updated Home   ✅ Updated Home   ✅ Updated Home   ✅ Updated Home   �en.js w   ✅ Updated Home   ✅ Updated Home   ✅ Updated Home   ✅  m   ✅ Updated Home   ✅ Updated Hoes   ✅ Updated Home   ✅ Updated Home   ✅ Updated Home   ✅  .a   ✅ Updated  G   ✅ Updated Home  Test   ✅ Updated Home   �submi   ✅ Updated Home   ✅ Upd: app-   ✅ Updatedab   ✅ Updated Home   ✅ Updated Home   ✅ Updated Home   ✅ilt    ✅ Updated ==   ✅ Updated Home   ✅ Updated Home ========================

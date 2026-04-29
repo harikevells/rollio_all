@@ -1,0 +1,317 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Image,
+  Dimensions,
+  ScrollView,
+  Alert
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { login } from '../services/api';
+import geofenceService from '../components/BackgroundGeofenceService';
+
+const { width } = Dimensions.get('window');
+
+const LoginScreen = ({ navigation }) => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleLogin = async () => {
+    let isValid = true;
+    setEmailError('');
+    setPasswordError('');
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!email.trim()) {
+      setEmailError('Email is required');
+      isValid = false;
+    } else if (!emailRegex.test(email)) {
+      setEmailError('Enter a valid email address');
+      isValid = false;
+    }
+
+    if (!password.trim()) {
+      setPasswordError('Password is required');
+      isValid = false;
+    }
+
+    if (isValid) {
+      try {
+        setIsLoading(true);
+        const data = await login(email, password);
+
+        console.log('📦 Complete Login Response:', data);
+        
+        // ✅ FIXED: Store the COMPLETE response data as-is
+        if (data.token && data.userId) {
+          await AsyncStorage.setItem('userToken', data.token);
+          
+          // ✅ Store the exact API response without modification
+          await AsyncStorage.setItem('userData', JSON.stringify(data));
+
+          console.log('✅ Complete user data stored:', {
+            hasSite: !!data.site,
+            site: data.site,
+            hasShift: !!data.shift,
+            shift: data.shift
+          });
+
+          // Initialize check status
+          await AsyncStorage.setItem('check_status', JSON.stringify('checkedOut'));
+
+          console.log('✅ Login Success, initializing background service...');
+
+          // Initialize background service after login
+          const serviceStarted = await geofenceService.initializeAfterLogin();
+          
+          if (serviceStarted) {
+            console.log('✅ Background service started successfully after login');
+          } else {
+            console.warn('⚠️ Background service failed to start after login');
+          }
+
+          navigation.replace('Home');
+
+        } else {
+          console.error('Login Error: Incomplete login data');
+          setPasswordError('Login failed: incomplete data');
+        }
+      } catch (error) {
+        console.error('Login Error:', error.response?.data || error.message);
+
+        const errorMessage = error.response?.data?.message || 'Login failed';
+
+         console.error('Login Error full:', {
+    message: error.message,
+    code: error.code,
+    config: error.config,
+    response: error.response && {
+      status: error.response.status,
+      data: error.response.data,
+      headers: error.response.headers
+    }
+  });
+        if (error.response?.status === 401) {
+          setPasswordError('Invalid email or password');
+        } else if (error.response?.status === 400) {
+          setEmailError(errorMessage);
+        } else {
+          setPasswordError(errorMessage);
+        }
+        
+        Alert.alert('Login Failed', errorMessage);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Image
+        source={require('../assets/rollio.svg')}
+        style={styles.logo}
+        resizeMode="contain"
+      />
+
+      <View style={styles.formContainer}>
+        {/* Email Input */}
+        <View style={styles.inputContainer}>
+          <Ionicons name="mail-outline" size={20} color="#999" style={styles.icon} />
+          <TextInput
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor="#999"
+            value={email}
+            onChangeText={(text) => {
+              setEmail(text);
+              setEmailError('');
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+        </View>
+        {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
+
+        {/* Password Input */}
+        <View style={styles.inputContainer}>
+          <Ionicons name="lock-closed-outline" size={20} color="#999" style={styles.icon} />
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor="#999"
+            secureTextEntry
+            value={password}
+            onChangeText={(text) => {
+              setPassword(text);
+              setPasswordError('');
+            }}
+          />
+        </View>
+        {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
+
+        {/* Forgot Password */}
+        <TouchableOpacity style={styles.forgotPassword}>
+          <Text style={styles.forgotText}>Forgot Password?</Text>
+        </TouchableOpacity>
+
+        {/* Login Button */}
+        <TouchableOpacity 
+          style={[styles.loginButton, isLoading && styles.loginButtonDisabled]} 
+          onPress={handleLogin}
+          disabled={isLoading}
+        >
+          <Text style={styles.loginButtonText}>
+            {isLoading ? 'Logging in...' : 'Login'}
+          </Text>
+        </TouchableOpacity>
+
+        {/* Divider */}
+        <Text style={styles.orText}>──────── or sign in with ────────</Text>
+
+        {/* Social Buttons */}
+        <View style={styles.socialContainer}>
+          <TouchableOpacity style={styles.socialButton}>
+            <Image
+              source={{ uri: 'https://img.icons8.com/color/48/google-logo.png' }}
+              style={styles.socialIcon}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.socialButton}>
+            <Image
+              source={{ uri: 'https://img.icons8.com/fluency/48/facebook-new.png' }}
+              style={styles.socialIcon}
+            />
+          </TouchableOpacity>
+        </View>
+
+        {/* Signup Link */}
+        <View style={styles.signupContainer}>
+          <Text style={styles.signupText}>Don't have an account?</Text>
+          <TouchableOpacity>
+            <Text style={styles.signupLink}> sign up</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </ScrollView>
+  );
+};
+
+export default LoginScreen;
+
+const styles = StyleSheet.create({
+  container: {
+    flexGrow: 1,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  logo: {
+    width: width * 0.5,
+    height: 100,
+    alignSelf: 'center',
+    marginBottom: 10,
+  },
+  formContainer: {
+    alignItems: 'center',
+  },
+  subtitle: {
+    fontSize: 18,
+    color: '#333',
+    fontWeight: '800',
+    marginBottom: 30,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderColor: '#ccc',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginBottom: 4,
+    height: 48,
+    width: '100%',
+  },
+  icon: {
+    marginRight: 8,
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+  },
+  errorText: {
+    color: 'red',
+    alignSelf: 'flex-start',
+    marginBottom: 12,
+    marginLeft: 4,
+    fontSize: 12,
+  },
+  forgotPassword: {
+    alignSelf: 'flex-end',
+    marginBottom: 24,
+  },
+  forgotText: {
+    fontSize: 12,
+    color: '#073452',
+  },
+  loginButton: {
+    backgroundColor: '#073452',
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 24,
+    width: '100%',
+  },
+  loginButtonDisabled: {
+    backgroundColor: '#cccccc',
+  },
+  loginButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  orText: {
+    textAlign: 'center',
+    color: '#aaa',
+    fontSize: 12,
+    marginVertical: 20,
+  },
+  socialContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginBottom: 32,
+  },
+  socialButton: {
+    backgroundColor: '#f5f5f5',
+    padding: 10,
+    borderRadius: 8,
+    marginHorizontal: 10,
+  },
+  socialIcon: {
+    width: 28,
+    height: 28,
+    resizeMode: 'contain',
+  },
+  signupContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 20,
+  },
+  signupText: {
+    color: '#888',
+  },
+  signupLink: {
+    color: '#FF714A',
+    fontWeight: '500',
+  },
+});
